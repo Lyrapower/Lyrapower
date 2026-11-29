@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一行 Python 是怎么跑起来的 · 蟒行记原理图</title>
+<meta name="description" content="一行 Python 代码从源码到执行的五步：分词、语法树、字节码、虚拟机。每一步都是 CPython 3.13 的真实输出，可以一条一条单步看。">
+<meta property="og:title" content="一行 Python 是怎么跑起来的">
+<meta property="og:description" content="分词 → 语法树 → 字节码 → 虚拟机，CPython 3.13 真实输出，单步可看。">
+<style>
+:root{
+  --paper:#f5f1e6; --sheet:#fbf9f2; --ink:#1c232e; --ink2:#55606e; --ink3:#8a93a0;
+  --rule:rgba(28,35,46,.16); --grid:rgba(52,84,120,.07); --hot:#c2412d; --hot-bg:rgba(194,65,45,.10);
+  --blue:#2f5d8a; --blue-bg:rgba(47,93,138,.09); --ok:#3d7a4f;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --serif:"Iowan Old Style","Songti SC","Noto Serif CJK SC","Source Han Serif SC",Georgia,serif;
+  --sans:ui-sans-serif,system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;
+}
+:root[data-theme="dark"]{
+  --paper:#12151a; --sheet:#171b21; --ink:#e7e2d6; --ink2:#a9b0ba; --ink3:#78818c;
+  --rule:rgba(231,226,214,.16); --grid:rgba(150,180,220,.05); --hot:#ef7a62; --hot-bg:rgba(239,122,98,.14);
+  --blue:#8fb7e0; --blue-bg:rgba(143,183,224,.12); --ok:#7fc495;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#12151a; --sheet:#171b21; --ink:#e7e2d6; --ink2:#a9b0ba; --ink3:#78818c;
+    --rule:rgba(231,226,214,.16); --grid:rgba(150,180,220,.05); --hot:#ef7a62; --hot-bg:rgba(239,122,98,.14);
+    --blue:#8fb7e0; --blue-bg:rgba(143,183,224,.12); --ok:#7fc495;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 var(--sans)}
+body{background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+main{max-width:1120px;margin:0 auto;padding:40px 16px 64px}
+.kicker{font:600 12px/1 var(--mono);letter-spacing:.28em;color:var(--hot)}
+h1{font:500 clamp(28px,5vw,44px)/1.2 var(--serif);letter-spacing:.02em;margin:.45em 0 .3em}
+.lead{color:var(--ink2);max-width:46em;margin:0 0 22px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.tab{font:14px/1.3 var(--mono);color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:999px;padding:7px 13px;cursor:pointer}
+.tab[aria-selected="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.tab:focus-visible,.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.sheet{background:var(--sheet);border:1.5px solid var(--ink);position:relative;padding:22px 20px 18px}
+.sheet::before{content:"";position:absolute;inset:5px;border:1px solid var(--rule);pointer-events:none}
+.grid2{display:grid;grid-template-columns:1fr;gap:22px}
+@media(min-width:900px){.grid2{grid-template-columns:1.05fr .95fr}}
+.st{position:relative;padding-left:40px;margin-bottom:22px}
+.st:last-child{margin-bottom:0}
+.no{position:absolute;left:0;top:-2px;width:28px;height:28px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font:600 13px/1 var(--mono);background:var(--sheet)}
+.st::after{content:"";position:absolute;left:13.5px;top:28px;bottom:-18px;border-left:1px dashed var(--rule)}
+.st:last-child::after{display:none}
+.st h2{font:600 13px/1.2 var(--mono);letter-spacing:.14em;color:var(--ink2);margin:4px 0 10px;text-transform:uppercase}
+.st h2 b{font:600 16px/1.2 var(--serif);letter-spacing:.04em;color:var(--ink);text-transform:none;margin-right:10px}
+.src{font:clamp(17px,2.6vw,24px)/1.5 var(--mono);white-space:pre;overflow-x:auto;padding:10px 12px;border:1px solid var(--rule);background:var(--paper)}
+.src span.on{background:var(--hot-bg);box-shadow:inset 0 -2px 0 var(--hot)}
+.toks{display:flex;flex-wrap:wrap;gap:6px}
+.tok{border:1px solid var(--rule);padding:4px 7px 3px;min-width:34px;text-align:center;background:var(--paper)}
+.tok code{font:15px/1.3 var(--mono);white-space:pre;display:block}
+.tok small{font:9.5px/1.2 var(--mono);color:var(--ink3);letter-spacing:.04em}
+.tok.on{border-color:var(--hot);background:var(--hot-bg)}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{padding-left:22px;position:relative}
+.tree li{position:relative;padding:3px 0 3px 0}
+.tree ul>li::before{content:"";position:absolute;left:-14px;top:0;height:16px;width:12px;border-left:1px solid var(--ink3);border-bottom:1px solid var(--ink3)}
+.tree ul>li:not(:last-child)::after{content:"";position:absolute;left:-14px;top:15px;bottom:0;border-left:1px solid var(--ink3)}
+.node{display:inline-block;font:14px/1.35 var(--mono);padding:2px 7px;border:1px solid var(--rule);background:var(--paper)}
+.node.on{border-color:var(--hot);background:var(--hot-bg);color:var(--ink)}
+.node.in{border-color:var(--blue);background:var(--blue-bg)}
+table.code{width:100%;border-collapse:collapse;font:14px/1.45 var(--mono)}
+table.code td{padding:4px 8px;border-bottom:1px solid var(--rule);vertical-align:top}
+table.code td.i{color:var(--ink3);width:2.2em;text-align:right}
+table.code td.arg{color:var(--blue)}
+table.code tr.on td{background:var(--hot-bg)}
+table.code tr.on td.op{color:var(--hot);font-weight:600}
+table.code tr.done td{color:var(--ink3)}
+table.code tr.done td.arg{color:var(--ink3)}
+table.code tr.skip td{text-decoration:line-through;text-decoration-color:var(--ink3);color:var(--ink3)}
+.vm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.lab{font:11px/1 var(--mono);letter-spacing:.16em;color:var(--ink3);margin:0 0 6px}
+.stack{display:flex;flex-direction:column-reverse;gap:4px;min-height:150px;border:1px solid var(--rule);border-top:none;padding:6px;background:var(--paper)}
+.cell{font:14px/1.3 var(--mono);border:1px solid var(--ink);background:var(--sheet);padding:6px 8px;overflow-wrap:anywhere}
+.cell.top{border-color:var(--hot);box-shadow:inset 3px 0 0 var(--hot)}
+.cell.null{border-style:dashed;color:var(--ink3)}
+.empty{font:12px/1.4 var(--mono);color:var(--ink3);text-align:center;margin:auto 0}
+.ns{width:100%;border-collapse:collapse;font:14px/1.4 var(--mono);background:var(--paper);border:1px solid var(--rule)}
+.ns td{padding:5px 8px;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.ns td:first-child{color:var(--blue);width:40%}
+.ns tr.new td{background:rgba(61,122,79,.12)}
+.ns tr.new td:last-child{color:var(--ok);font-weight:600}
+.say{margin:14px 0 0;padding:10px 12px;border-left:3px solid var(--hot);background:var(--hot-bg);font-size:15px;min-height:3.2em}
+.say code{font:14px var(--mono)}
+.say .x{display:block;font:14px/1.5 var(--mono);color:var(--ink2);margin-top:3px}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.btn{font:14px/1 var(--mono);background:var(--sheet);color:var(--ink);border:1px solid var(--ink);padding:9px 13px;cursor:pointer;min-width:44px}
+.btn:disabled{opacity:.35;cursor:default}
+.btn.primary{background:var(--ink);color:var(--sheet)}
+.pos{font:13px var(--mono);color:var(--ink2);margin-left:4px}
+.note{margin:14px 0 0;color:var(--ink2);font-size:15px}
+.titleblock{display:grid;grid-template-columns:repeat(3,auto);justify-content:end;margin:16px -20px -18px;border-top:1.5px solid var(--ink)}
+.titleblock div{font:11px/1.3 var(--mono);color:var(--ink2);padding:7px 12px;border-left:1px solid var(--rule)}
+.titleblock b{display:block;color:var(--ink);font-weight:600;font-size:12px}
+.foot{margin-top:28px;color:var(--ink2);font-size:14.5px}
+.foot a{color:var(--ink)}
+.theme{position:absolute;top:16px;right:16px;font:12px var(--mono);background:none;border:1px solid var(--rule);color:var(--ink2);padding:5px 9px;cursor:pointer}
+@media(max-width:560px){.vm{grid-template-columns:1fr}.titleblock{grid-template-columns:1fr 1fr}.titleblock div:first-child{display:none}}
+@media(prefers-reduced-motion:no-preference){.cell,.node,.tok,.src span,table.code td{transition:background .25s,border-color .25s}}
+</style>
+</head>
+<body>
+<main>
+<button class="theme" id="theme" type="button" aria-label="切换深浅色">◐</button>
+<div class="kicker">MANGXINGJI · PLATE 01</div>
+<h1>一行 Python 是怎么跑起来的</h1>
+<p class="lead">你写下一行代码，Python 要经过四步才能执行它：先拆成一个个词，再按语法搭成一棵树，然后翻译成字节码，最后由虚拟机一条一条执行。下面每一步都是 <span id="pyv">CPython 3.13</span> 的真实输出。点"下一步"，或者按键盘的 → 键，单步看着它跑。</p>
+
+<div class="tabs" role="tablist" id="tabs"></div>
+
+<section class="sheet" aria-live="polite">
+  <div class="grid2">
+    <div>
+      <div class="st"><div class="no">1</div><h2><b>源码</b>source</h2><div class="src" id="src"></div></div>
+      <div class="st"><div class="no">2</div><h2><b>分词</b>tokenize</h2><div class="toks" id="toks"></div></div>
+      <div class="st"><div class="no">3</div><h2><b>语法树</b>ast</h2><ul class="tree" id="tree"></ul></div>
+    </div>
+    <div>
+      <div class="st"><div class="no">4</div><h2><b>字节码</b>dis</h2><table class="code" id="code"></table></div>
+      <div class="st"><div class="no">5</div><h2><b>虚拟机</b>eval loop</h2>
+        <div class="vm">
+          <div><p class="lab">值栈 · 顶在上</p><div class="stack" id="stack"></div></div>
+          <div><p class="lab">变量</p><table class="ns" id="ns"></table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="say" id="say"></div>
+  <div class="ctl">
+    <button class="btn" id="first" type="button" aria-label="回到开头">⏮</button>
+    <button class="btn" id="prev" type="button" aria-label="上一步">◀</button>
+    <button class="btn primary" id="next" type="button">下一步 ▶</button>
+    <button class="btn" id="play" type="button" aria-label="自动播放">⏵ 自动</button>
+    <span class="pos" id="pos"></span>
+  </div>
+  <p class="note" id="note"></p>
+  <div class="titleblock"><div><b>蟒行记</b>原理图</div><div><b id="tbv">CPython 3.13</b>解释器</div><div><b id="tbn">01 / 05</b>例句</div></div>
+</section>
+
+<div class="foot">
+  <p>数据由 <a href="https://github.com/Lyrapower/Lyrapower/blob/main/works/mangxingji/explain/gen_steps.py">gen_steps.py</a> 用真 Python 生成：分词来自 <code>tokenize</code>，语法树来自 <code>ast</code>，字节码来自 <code>dis</code>。值栈在 Python 里看不到，所以脚本按字节码逐条模拟。每个例句跑完后，变量都和真实执行的结果逐个比对，对不上就不生成。</p>
+  <p>想把这些练成直觉：<a href="../mangxingji/">去蟒行记刷代码卡</a>，一屏一张，猜输出。 · <a href="https://github.com/Lyrapower/Lyrapower/tree/main/works/mangxingji">源码（MIT）</a></p>
+</div>
+</main>
+<script>
+const DATA = {"python":"3.13.18","examples":[{"id":"arith","src":"total = price * qty + 1","env":{"price":"3","qty":"4"},"note":"先乘后加不是靠记忆，是语法树的形状决定的。","tokens":[{"type":"NAME","text":"total","a":0,"b":5},{"type":"OP","text":"=","a":6,"b":7},{"type":"NAME","text":"price","a":8,"b":13},{"type":"OP","text":"*","a":14,"b":15},{"type":"NAME","text":"qty","a":16,"b":19},{"type":"OP","text":"+","a":20,"b":21},{"type":"NUMBER","text":"1","a":22,"b":23}],"tree":{"label":"Assign","a":0,"b":23,"kids":[{"label":"Name 'total'","a":0,"b":5,"kids":[]},{"label":"BinOp +","a":8,"b":23,"kids":[{"label":"BinOp *","a":8,"b":19,"kids":[{"label":"Name 'price'","a":8,"b":13,"kids":[]},{"label":"Name 'qty'","a":16,"b":19,"kids":[]}]},{"label":"Constant 1","a":22,"b":23,"kids":[]}]}]},"code":[{"op":"RESUME","arg":"","a":0,"b":0,"doc":"准备开始执行（解释器内部的起点标记，不做计算）。"},{"op":"LOAD_NAME","arg":"price","a":8,"b":13,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"LOAD_NAME","arg":"qty","a":16,"b":19,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"BINARY_OP","arg":"*","a":8,"b":19,"doc":"弹出栈顶两个值，做运算，把结果压回去。"},{"op":"LOAD_CONST","arg":"1","a":22,"b":23,"doc":"把一个常量压到栈顶。"},{"op":"BINARY_OP","arg":"+","a":8,"b":23,"doc":"弹出栈顶两个值，做运算，把结果压回去。"},{"op":"STORE_NAME","arg":"total","a":0,"b":5,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"RETURN_CONST","arg":"None","a":0,"b":5,"doc":"这一行跑完了。"}],"steps":[{"pc":0,"stack":[],"ns":{"price":"3","qty":"4"},"extra":""},{"pc":1,"stack":["3"],"ns":{"price":"3","qty":"4"},"extra":""},{"pc":2,"stack":["3","4"],"ns":{"price":"3","qty":"4"},"extra":""},{"pc":3,"stack":["12"],"ns":{"price":"3","qty":"4"},"extra":"3 * 4 = 12"},{"pc":4,"stack":["12","1"],"ns":{"price":"3","qty":"4"},"extra":""},{"pc":5,"stack":["13"],"ns":{"price":"3","qty":"4"},"extra":"12 + 1 = 13"},{"pc":6,"stack":[],"ns":{"price":"3","qty":"4","total":"13"},"extra":""},{"pc":7,"stack":[],"ns":{"price":"3","qty":"4","total":"13"},"extra":""}]},{"id":"call","src":"nums.append(len(nums))","env":{"nums":"[1, 2]"},"note":"括号里面的先算：len(nums) 算完是 2，才轮到 append。","tokens":[{"type":"NAME","text":"nums","a":0,"b":4},{"type":"OP","text":".","a":4,"b":5},{"type":"NAME","text":"append","a":5,"b":11},{"type":"OP","text":"(","a":11,"b":12},{"type":"NAME","text":"len","a":12,"b":15},{"type":"OP","text":"(","a":15,"b":16},{"type":"NAME","text":"nums","a":16,"b":20},{"type":"OP","text":")","a":20,"b":21},{"type":"OP","text":")","a":21,"b":22}],"tree":{"label":"Expr","a":0,"b":22,"kids":[{"label":"Call","a":0,"b":22,"kids":[{"label":"Attribute .append","a":0,"b":11,"kids":[{"label":"Name 'nums'","a":0,"b":4,"kids":[]}]},{"label":"Call","a":12,"b":21,"kids":[{"label":"Name 'len'","a":12,"b":15,"kids":[]},{"label":"Name 'nums'","a":16,"b":20,"kids":[]}]}]}]},"code":[{"op":"RESUME","arg":"","a":0,"b":0,"doc":"准备开始执行（解释器内部的起点标记，不做计算）。"},{"op":"LOAD_NAME","arg":"nums","a":0,"b":4,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"LOAD_ATTR","arg":"append + NULL|self","a":0,"b":11,"doc":"取出方法 append，连同 nums 本身一起放上栈，等着调用。"},{"op":"LOAD_NAME","arg":"len","a":12,"b":15,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"PUSH_NULL","arg":"","a":12,"b":15,"doc":"放一个空位，表示接下来调用的是普通函数，不是方法。"},{"op":"LOAD_NAME","arg":"nums","a":16,"b":20,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"CALL","arg":"","a":12,"b":21,"doc":"弹出函数和参数，调用它，把返回值压回去。"},{"op":"CALL","arg":"","a":0,"b":22,"doc":"弹出函数和参数，调用它，把返回值压回去。"},{"op":"POP_TOP","arg":"","a":0,"b":22,"doc":"扔掉栈顶的值（append 返回 None，没人要）。"},{"op":"RETURN_CONST","arg":"None","a":0,"b":22,"doc":"这一行跑完了。"}],"steps":[{"pc":0,"stack":[],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":1,"stack":["[1, 2]"],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":2,"stack":["ƒ list.append","[1, 2]"],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":3,"stack":["ƒ list.append","[1, 2]","ƒ len"],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":4,"stack":["ƒ list.append","[1, 2]","ƒ len","NULL"],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":5,"stack":["ƒ list.append","[1, 2]","ƒ len","NULL","[1, 2]"],"ns":{"nums":"[1, 2]"},"extra":""},{"pc":6,"stack":["ƒ list.append","[1, 2]","2"],"ns":{"nums":"[1, 2]"},"extra":"len([1, 2]) → 2"},{"pc":7,"stack":["None"],"ns":{"nums":"[1, 2, 2]"},"extra":"list.append([1, 2, 2], 2) → None"},{"pc":8,"stack":[],"ns":{"nums":"[1, 2, 2]"},"extra":""},{"pc":9,"stack":[],"ns":{"nums":"[1, 2, 2]"},"extra":""}]},{"id":"ifexp","src":"x = 'py' * 2 if ok else ''","env":{"ok":"False"},"note":"'py' * 2 在编译时就算好了；ok 为假，虚拟机直接跳过那一段。","tokens":[{"type":"NAME","text":"x","a":0,"b":1},{"type":"OP","text":"=","a":2,"b":3},{"type":"STRING","text":"'py'","a":4,"b":8},{"type":"OP","text":"*","a":9,"b":10},{"type":"NUMBER","text":"2","a":11,"b":12},{"type":"NAME","text":"if","a":13,"b":15},{"type":"NAME","text":"ok","a":16,"b":18},{"type":"NAME","text":"else","a":19,"b":23},{"type":"STRING","text":"''","a":24,"b":26}],"tree":{"label":"Assign","a":0,"b":26,"kids":[{"label":"Name 'x'","a":0,"b":1,"kids":[]},{"label":"IfExp","a":4,"b":26,"kids":[{"label":"Name 'ok'","a":16,"b":18,"kids":[]},{"label":"BinOp *","a":4,"b":12,"kids":[{"label":"Constant 'py'","a":4,"b":8,"kids":[]},{"label":"Constant 2","a":11,"b":12,"kids":[]}]},{"label":"Constant ''","a":24,"b":26,"kids":[]}]}]},"code":[{"op":"RESUME","arg":"","a":0,"b":0,"doc":"准备开始执行（解释器内部的起点标记，不做计算）。"},{"op":"LOAD_NAME","arg":"ok","a":16,"b":18,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"TO_BOOL","arg":"","a":16,"b":18,"doc":"把栈顶的值变成 True 或 False。"},{"op":"POP_JUMP_IF_FALSE","arg":"to L1","a":16,"b":18,"doc":"弹出栈顶；如果是 False，就跳到别处继续。"},{"op":"LOAD_CONST","arg":"'pypy'","a":4,"b":12,"doc":"把一个常量压到栈顶。"},{"op":"STORE_NAME","arg":"x","a":0,"b":1,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"RETURN_CONST","arg":"None","a":0,"b":1,"doc":"这一行跑完了。"},{"op":"LOAD_CONST","arg":"''","a":24,"b":26,"doc":"把一个常量压到栈顶。"},{"op":"STORE_NAME","arg":"x","a":0,"b":1,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"RETURN_CONST","arg":"None","a":0,"b":1,"doc":"这一行跑完了。"}],"steps":[{"pc":0,"stack":[],"ns":{"ok":"False"},"extra":""},{"pc":1,"stack":["False"],"ns":{"ok":"False"},"extra":""},{"pc":2,"stack":["False"],"ns":{"ok":"False"},"extra":""},{"pc":3,"stack":[],"ns":{"ok":"False"},"extra":"是 False，跳过 'pypy' 那一段"},{"pc":7,"stack":["''"],"ns":{"ok":"False"},"extra":""},{"pc":8,"stack":[],"ns":{"ok":"False","x":"''"},"extra":""},{"pc":9,"stack":[],"ns":{"ok":"False","x":"''"},"extra":""}]},{"id":"swap","src":"a, b = b, a","env":{"a":"1","b":"2"},"note":"交换两个变量不需要临时变量：两个值先上栈，SWAP 一下再存回去。","tokens":[{"type":"NAME","text":"a","a":0,"b":1},{"type":"OP","text":",","a":1,"b":2},{"type":"NAME","text":"b","a":3,"b":4},{"type":"OP","text":"=","a":5,"b":6},{"type":"NAME","text":"b","a":7,"b":8},{"type":"OP","text":",","a":8,"b":9},{"type":"NAME","text":"a","a":10,"b":11}],"tree":{"label":"Assign","a":0,"b":11,"kids":[{"label":"Tuple","a":0,"b":4,"kids":[{"label":"Name 'a'","a":0,"b":1,"kids":[]},{"label":"Name 'b'","a":3,"b":4,"kids":[]}]},{"label":"Tuple","a":7,"b":11,"kids":[{"label":"Name 'b'","a":7,"b":8,"kids":[]},{"label":"Name 'a'","a":10,"b":11,"kids":[]}]}]},"code":[{"op":"RESUME","arg":"","a":0,"b":0,"doc":"准备开始执行（解释器内部的起点标记，不做计算）。"},{"op":"LOAD_NAME","arg":"b","a":7,"b":8,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"LOAD_NAME","arg":"a","a":10,"b":11,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"SWAP","arg":"","a":0,"b":4,"doc":"交换栈顶两个值。"},{"op":"STORE_NAME","arg":"a","a":0,"b":1,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"STORE_NAME","arg":"b","a":3,"b":4,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"RETURN_CONST","arg":"None","a":3,"b":4,"doc":"这一行跑完了。"}],"steps":[{"pc":0,"stack":[],"ns":{"a":"1","b":"2"},"extra":""},{"pc":1,"stack":["2"],"ns":{"a":"1","b":"2"},"extra":""},{"pc":2,"stack":["2","1"],"ns":{"a":"1","b":"2"},"extra":""},{"pc":3,"stack":["1","2"],"ns":{"a":"1","b":"2"},"extra":""},{"pc":4,"stack":["1"],"ns":{"a":"2","b":"2"},"extra":""},{"pc":5,"stack":[],"ns":{"a":"2","b":"1"},"extra":""},{"pc":6,"stack":[],"ns":{"a":"2","b":"1"},"extra":""}]},{"id":"fmt","src":"s = f'{n:>3}|'","env":{"n":"3"},"note":">3 表示右对齐、宽 3，所以 3 前面补两个空格。蟒行记里有张卡就考这个。","tokens":[{"type":"NAME","text":"s","a":0,"b":1},{"type":"OP","text":"=","a":2,"b":3},{"type":"FSTRING_START","text":"f'","a":4,"b":6},{"type":"OP","text":"{","a":6,"b":7},{"type":"NAME","text":"n","a":7,"b":8},{"type":"OP","text":":","a":8,"b":9},{"type":"FSTRING_MIDDLE","text":">3","a":9,"b":11},{"type":"OP","text":"}","a":11,"b":12},{"type":"FSTRING_MIDDLE","text":"|","a":12,"b":13},{"type":"FSTRING_END","text":"'","a":13,"b":14}],"tree":{"label":"Assign","a":0,"b":14,"kids":[{"label":"Name 's'","a":0,"b":1,"kids":[]},{"label":"JoinedStr","a":4,"b":14,"kids":[{"label":"FormattedValue","a":6,"b":12,"kids":[{"label":"Name 'n'","a":7,"b":8,"kids":[]},{"label":"JoinedStr","a":8,"b":11,"kids":[{"label":"Constant '>3'","a":9,"b":11,"kids":[]}]}]},{"label":"Constant '|'","a":12,"b":13,"kids":[]}]}]},"code":[{"op":"RESUME","arg":"","a":0,"b":0,"doc":"准备开始执行（解释器内部的起点标记，不做计算）。"},{"op":"LOAD_NAME","arg":"n","a":7,"b":8,"doc":"按名字查变量，把它的值压到栈顶。"},{"op":"LOAD_CONST","arg":"'>3'","a":9,"b":11,"doc":"把一个常量压到栈顶。"},{"op":"FORMAT_WITH_SPEC","arg":"","a":6,"b":12,"doc":"弹出值和格式说明，按格式变成字符串。"},{"op":"LOAD_CONST","arg":"'|'","a":12,"b":13,"doc":"把一个常量压到栈顶。"},{"op":"BUILD_STRING","arg":"","a":4,"b":14,"doc":"把栈顶几段字符串拼成一个。"},{"op":"STORE_NAME","arg":"s","a":0,"b":1,"doc":"弹出栈顶的值，存进这个名字。"},{"op":"RETURN_CONST","arg":"None","a":0,"b":1,"doc":"这一行跑完了。"}],"steps":[{"pc":0,"stack":[],"ns":{"n":"3"},"extra":""},{"pc":1,"stack":["3"],"ns":{"n":"3"},"extra":""},{"pc":2,"stack":["3","'>3'"],"ns":{"n":"3"},"extra":""},{"pc":3,"stack":["'  3'"],"ns":{"n":"3"},"extra":"format(3, '>3') → '  3'"},{"pc":4,"stack":["'  3'","'|'"],"ns":{"n":"3"},"extra":""},{"pc":5,"stack":["'  3|'"],"ns":{"n":"3"},"extra":""},{"pc":6,"stack":[],"ns":{"n":"3","s":"'  3|'"},"extra":""},{"pc":7,"stack":[],"ns":{"n":"3","s":"'  3|'"},"extra":""}]}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ex = 0, k = 0, timer = null;
+
+function treeHtml(n, a, b) {
+  const exact = n.a === a && n.b === b;
+  const inside = !exact && a != null && n.a <= a && n.b >= b && n.a != null;
+  const kids = n.kids.length ? '<ul>' + n.kids.map(c => treeHtml(c, a, b)).join('') + '</ul>' : '';
+  return `<li><span class="node${exact ? ' on' : ''}" data-a="${n.a}" data-b="${n.b}">${esc(n.label)}</span>${kids}</li>`;
+}
+
+function render() {
+  const E = DATA.examples[ex], S = E.steps[k], I = E.code[S.pc];
+  const a = I.op === 'RESUME' || I.op === 'RETURN_CONST' ? null : I.a, b = a == null ? null : I.b;
+  // 1 source
+  $('src').innerHTML = [...E.src].map((ch, i) => `<span${a != null && i >= a && i < b ? ' class="on"' : ''}>${esc(ch)}</span>`).join('');
+  // 2 tokens
+  $('toks').innerHTML = E.tokens.map(t => `<div class="tok${a != null && t.a >= a && t.b <= b ? ' on' : ''}"><code>${esc(t.text)}</code><small>${t.type}</small></div>`).join('');
+  // 3 tree
+  $('tree').innerHTML = treeHtml(E.tree, a, b);
+  if (a != null && !$('tree').querySelector('.node.on')) {   // no node spans exactly this range: mark the smallest one that contains it
+    let best = null;
+    $('tree').querySelectorAll('.node').forEach(el => { const na = +el.dataset.a, nb = +el.dataset.b; if (na <= a && nb >= b && (!best || nb - na < best[1] - best[0])) best = [na, nb, el]; });
+    if (best) best[2].classList.add('in');
+  }
+  // 4 bytecode
+  const ran = new Set(E.steps.slice(0, k).map(s => s.pc)), jumped = E.steps.some((s, j) => j > 0 && s.pc !== E.steps[j - 1].pc + 1);
+  const willRun = new Set(E.steps.map(s => s.pc));
+  $('code').innerHTML = E.code.map((c, i) => {
+    let cls = i === S.pc ? 'on' : ran.has(i) ? 'done' : '';
+    if (!willRun.has(i) && jumped && k > 0 && E.steps[k].pc > i) cls = 'skip';
+    return `<tr class="${cls}"><td class="i">${i}</td><td class="op">${c.op}</td><td class="arg">${esc(c.arg)}</td></tr>`;
+  }).join('');
+  // 5 vm
+  $('stack').innerHTML = S.stack.length ? S.stack.map((v, i) => `<div class="cell${i === S.stack.length - 1 ? ' top' : ''}${v === 'NULL' ? ' null' : ''}">${esc(v)}</div>`).join('') : '<div class="empty">（空）</div>';
+  const before = k ? E.steps[k - 1].ns : E.env;
+  $('ns').innerHTML = Object.entries(S.ns).map(([n, v]) => `<tr class="${before[n] !== v ? 'new' : ''}"><td>${esc(n)}</td><td>${esc(v)}</td></tr>`).join('');
+  $('say').innerHTML = `<code>${I.op}${I.arg ? ' ' + esc(I.arg) : ''}</code>　${esc(I.doc)}${S.extra ? `<span class="x">${esc(S.extra)}</span>` : ''}`;
+  $('note').textContent = k === E.steps.length - 1 ? E.note : '';
+  $('pos').textContent = `${k + 1} / ${E.steps.length}`;
+  $('tbn').textContent = `${String(ex + 1).padStart(2, '0')} / ${String(DATA.examples.length).padStart(2, '0')}`;
+  $('first').disabled = $('prev').disabled = k === 0;
+  $('next').disabled = k === E.steps.length - 1;
+  document.querySelectorAll('.tab').forEach((t, i) => t.setAttribute('aria-selected', i === ex));
+}
+function go(d) { const n = DATA.examples[ex].steps.length; k = Math.max(0, Math.min(n - 1, k + d)); render(); }
+function stop() { clearInterval(timer); timer = null; $('play').textContent = '⏵ 自动'; }
+function pick(i) { stop(); ex = i; k = 0; render(); try { history.replaceState(null, '', '#' + DATA.examples[i].id); } catch (e) {} }
+
+$('tabs').innerHTML = DATA.examples.map((e, i) => `<button class="tab" role="tab" type="button" data-i="${i}">${esc(e.src)}</button>`).join('');
+$('tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) pick(+t.dataset.i); });
+$('next').onclick = () => { stop(); go(1); };
+$('prev').onclick = () => { stop(); go(-1); };
+$('first').onclick = () => { stop(); k = 0; render(); };
+$('play').onclick = () => {
+  if (timer) return stop();
+  if (k === DATA.examples[ex].steps.length - 1) k = 0;
+  $('play').textContent = '⏸ 暂停'; render();
+  timer = setInterval(() => { if (k >= DATA.examples[ex].steps.length - 1) return stop(); go(1); }, 1300);
+};
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea')) return;
+  if (e.key === 'ArrowRight') { stop(); go(1); } else if (e.key === 'ArrowLeft') { stop(); go(-1); }
+});
+$('theme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+};
+$('pyv').textContent = $('tbv').textContent = 'CPython ' + DATA.python;
+const fromHash = () => Math.max(0, DATA.examples.findIndex(e => '#' + e.id === location.hash));
+window.addEventListener('hashchange', () => { const i = fromHash(); if (i !== ex) pick(i); });
+pick(fromHash());
+</script>
+</body>
+</html>
