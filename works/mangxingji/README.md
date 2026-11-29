@@ -52,6 +52,8 @@ open dist/index.html        # Windows: start dist\index.html
 
 ## 开发
 
+想看一行 Python 在解释器里是怎么跑的，打开[原理图：一行 Python 是怎么跑起来的](https://lyrapower.github.io/Lyrapower/how-python-runs/)：分词、语法树、字节码、虚拟机，CPython 3.13 的真实输出，可以单步看值栈怎么变。生成它的脚本在 `explain/`。
+
 想知道它是怎么做出来的（为什么一个文件、遗忘曲线怎么排、327 张卡的答案怎么用 Python 自动核对），看 [制作过程：一个 234 KB 的 Python 游戏是怎么做出来的](docs/making-of.md)。
 
 源文件在 `src/`，`python3 build.py .` 把它们合成 `dist/index.html`，没有其他依赖。
