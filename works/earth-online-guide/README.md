@@ -4,6 +4,8 @@
 
 **[▶ 在线打开](https://lyrapower.github.io/Lyrapower/earth-online-guide/)** · 手机上最好看 · 不用注册，阅读进度只存在你自己的设备上
 
+> 独立仓库：**[Lyrapower/earth-online-guide](https://github.com/Lyrapower/earth-online-guide)**。Star、Issue、PR 请到那边；这里是作品集里的同一份。
+
 <p align="center"><a href="https://lyrapower.github.io/Lyrapower/earth-online-guide/"><img src="docs/hero.webp" width="300" alt="17 秒：首页、道德经（老子骑青牛）、第八章「上善若水」、庄周梦蝶、问道德经、山海经"></a></p>
 
 你有没有想过：
