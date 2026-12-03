@@ -4,6 +4,8 @@
 
 **[▶ 在线玩](https://lyrapower.github.io/Lyrapower/mangxingji/)** · 手机、电脑都能玩 · 打开一次之后，断网也能玩（飞机上照样刷）· 手机上可以「添加到主屏幕」，像 App 一样打开 · 不用注册，进度存在你自己的设备上
 
+> 独立仓库：**[Lyrapower/mangxingji](https://github.com/Lyrapower/mangxingji)**。Star、Issue、PR 请到那边；这里是作品集里的同一份。
+
 [一行 Python 是怎么跑起来的（可单步的原理图）](https://lyrapower.github.io/Lyrapower/how-python-runs/) · [30 天路线](#30-天路线每天-5-分钟大约-11-张卡) · [制作过程](docs/making-of.md)
 
 <p align="center"><a href="https://lyrapower.github.io/Lyrapower/mangxingji/"><img src="docs/hero.webp" width="300" alt="23 秒：开场、第一夜「暮野」里小蟒蛇赶路收萤火，然后上滑刷代码卡"></a></p>
