@@ -925,5 +925,9 @@ window.__EOG = { DATA, BOOKS, ST, SC, live, findQuote, search, relevant, routeOf
 window.__EOG.TTS = TTS; window.__EOG.Noise = Noise; ttsInit(); applyPrefs(); initBg(); render(); requestAnimationFrame(frame);
 
 </script>
+<script>
+// Offline: the page and every chapter you have listened to open without a network after the first visit (sw.js).
+if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+</script>
 </body>
 </html>
