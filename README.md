@@ -2,6 +2,10 @@
 
 And small worlds you can open in a browser.
 
+<a href="https://lyrapower.github.io/voice-garden/lyra/"><img src="https://raw.githubusercontent.com/Lyrapower/voice-garden/main/public/lyra/card.jpg" width="100%" alt="Lyra Wang, beside the Ring Nebula drawn in particles. Opens the portfolio."></a>
+
+[**Open the portfolio**](https://lyrapower.github.io/voice-garden/lyra/): scroll, and the nebula turns into each project · [中文](https://lyrapower.github.io/voice-garden/lyra/?lang=zh)
+
 ## Open one, right in the browser
 
 <table>
