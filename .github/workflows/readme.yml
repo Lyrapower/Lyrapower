@@ -1,0 +1,31 @@
+name: Check README
+on:
+  pull_request:
+    paths: ['README.md', '.github/workflows/readme.yml']
+permissions:
+  contents: read
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate local targets and entry points
+        run: |
+          python3 -I - <<'PY'
+          from pathlib import Path
+          import re
+          from urllib.parse import urlsplit
+          doc = Path('README.md').read_text()
+          assert doc.startswith('# ') and len(doc) > 180
+          links = re.findall(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"', doc)
+          assert links and '![Uploading' not in doc
+          for pair in links:
+              url = urlsplit(''.join(pair))
+              if url.scheme or url.netloc or not url.path:
+                  continue
+              p = Path(url.path)
+              assert not p.is_absolute() and '..' not in p.parts and p.exists(), p
+          print('Checked README references', len(links))
+          PY
