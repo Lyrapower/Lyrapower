@@ -48,7 +48,8 @@ body[data-motion=off] .rv{opacity:1;transform:none;transition:none}body[data-mot
 .zone .en{font-family:var(--lat);font-style:italic;color:var(--tx2);font-size:14px}
 .zone .meta{margin-top:8px;font-size:12.5px;color:var(--tx3);letter-spacing:.05em}
 .foot{margin:44px 0 0;text-align:center;color:var(--tx3);font-size:12px;letter-spacing:.08em;line-height:2}
-.foot a{color:var(--tx2)}
+.nav+.foot{text-align:left}.nav+.foot a{padding-left:0}
+.foot a{color:var(--tx2);display:inline-block;padding:8px 12px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
 /* scene canvas */
 .cv{position:relative;width:100%;background:var(--bg2)}.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .fig{margin:0 0 30px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow)}
@@ -793,7 +794,7 @@ function vHome() {
   const el = document.createElement('div'); el.className = 'page';
   el.innerHTML = `<section class="hero"><div class="k">Earth Online</div><h1>${L('玩家指南', "Player's Guide")}</h1><p>${L('这个世界没有新手教程。两千年前的老玩家留下了七本攻略。', 'This world ships without a tutorial. Players from two thousand years ago left seven guides.')}</p><div class="hair"></div></section>
   <section class="zones">${ORDER.map(b => { const B = BOOKS[b]; return `<a class="zone rv" href="#/b/${b}" data-b="${b}"><div class="cv" data-scene="${B.hero}"></div><div class="b"><div class="no">${B.no}</div><div class="role">${L(B.role, B.roleEn)}</div><h2>${L(B.zh, B.en)}</h2><div class="en">${ST.ui == 'en' ? '' : B.en}</div><div class="meta">${L(B.meta, B.metaEn)}</div></div></a>`; }).join('')}</section>
-  <div class="foot">${L('原文全本 · 中英对照 · 重点章节图解 · 按书答问', 'Complete texts · bilingual · illustrated chapters · ask each book')}<br>— 临 · v1.5</div>`;
+  <div class="foot">${L('原文全本 · 中英对照 · 重点章节图解 · 按书答问', 'Complete texts · bilingual · illustrated chapters · ask each book')}<br><a href="https://github.com/Lyrapower/earth-online-guide" target="_blank" rel="noopener">${L('★ 在 GitHub 收藏这本指南', '★ Star this guide on GitHub')}</a><br>— 临 · v1.5</div>`;
   view.appendChild(el); $$('.zone .cv', el).forEach(h => { const b = h.parentNode.dataset.b; mountScene(h, h.dataset.scene, {}); });
 }
 
@@ -831,6 +832,7 @@ function vRead() {
   ${sc ? `<figure class="fig rv${sc.tb ? ' tall' : ''}"><div class="cv" id="sceneCv"></div><figcaption>${esc(sc.zh)}<em>${esc(sc.en)}</em></figcaption></figure>` : ''}
   <article class="rd" id="rd"></article>
   <div class="nav"><button class="btn" data-go="${ci - 1}" ${ci ? '' : 'disabled'}>‹ ${ci ? esc(DATA[b][ci - 1].t) : ''}</button><button class="btn" data-go="${ci + 1}" ${ci < n - 1 ? '' : 'disabled'}>${ci < n - 1 ? esc(DATA[b][ci + 1].t) : ''} ›</button></div>
+  <div class="foot"><a href="https://github.com/Lyrapower/earth-online-guide" target="_blank" rel="noopener">${L('★ 在 GitHub 收藏这本指南', '★ Star this guide on GitHub')}</a></div>
   <button class="askfab listen" id="listen" title="${L('朗读', 'Read aloud')}" aria-label="${L('朗读', 'Read aloud')}">听</button>
   <button class="askfab" title="${L('问这本书', 'Ask this book')}" aria-label="${L('问这本书', 'Ask this book')}">问</button>`;
   view.appendChild(el); if (sc) { const o = mountScene($('#sceneCv', el), sk, sceneState(b, ci)); if (sk == 'route') $('#sceneCv', el).addEventListener('click', () => { const r = o.S.route[o.S.cur || 0]; if (r) hlPara(r.para, norm(r.name)); }); }

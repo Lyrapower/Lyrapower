@@ -1,7 +1,7 @@
 // CacheStorage is shared by every app on the origin. Legacy unscoped
 // caches cannot be attributed safely, so leave them alone.
 const PREFIX = 'mxj:' + new URL(self.registration.scope).pathname + ':';
-const CACHE = PREFIX + 'dbfcd33f9be5';
+const CACHE = PREFIX + 'a27c3d04daa4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 const assets = new Set(FILES.map(path => new URL(path, self.registration.scope).href));
 
