@@ -1,10 +1,18 @@
 # I build tools for checking what AI agents actually did.
 
-And small worlds you can open in a browser.
+I also build interactive experiments in geometry, sound and code.
 
 <a href="https://lyrapower.github.io/"><img src="https://raw.githubusercontent.com/Lyrapower/lyrapower.github.io/main/public/card.jpg" width="100%" alt="Lyra Wang, beside the Ring Nebula drawn in particles. Opens the portfolio."></a>
 
 [**Open the portfolio**](https://lyrapower.github.io/): scroll, and the nebula turns into each project · [中文](https://lyrapower.github.io/?lang=zh)
+
+## Does a diamond plug seal a square hole?
+
+**Four corners stay open.** A CAD kernel that fills them reports 16 instead of **15.5**.
+
+[**Try the interactive cross-section →**](https://lyrapower.github.io/#diamond-plug) · [Exact geometry](https://github.com/bmander/brep-bench/blob/main/cases/boolean/diamond-plug-square-bore.md) · [Benchmark board](https://brepbench.org/)
+
+I contributed [the regression case and OCCT implementation](https://github.com/bmander/brep-bench/pull/320) to brep-bench. Three contributors subsequently added implementations and reported passes in merged PRs for [next.BREP](https://github.com/bmander/brep-bench/pull/337), [SolidCraft](https://github.com/bmander/brep-bench/pull/350) and [SpringRep](https://github.com/bmander/brep-bench/pull/352).
 
 ## Open one, right in the browser
 
