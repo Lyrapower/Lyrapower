@@ -680,7 +680,13 @@ DATA.shj.forEach((c, i) => BOOKS.shj.scenes[i + 1] = i < 5 ? 'route' : 'lands');
 DATA.nj.forEach((c, i) => { const k = c.g + c.n; const m = { '素问1': 'tb_nj', '素问2': 'seasons', '素问5': 'five', '灵枢16': 'flow' }[k]; if (m) BOOKS.nj.scenes[i + 1] = m; });
 
 /* ───── state ───── */
+const FIRST = !store.get('prefs'), LQ = new URLSearchParams(location.search).get('lang');
+// First visit: the interface follows the browser's language. ?lang=en or ?lang=zh in a link wins, and is dropped from the address so Settings stays in charge.
+const EN0 = LQ == 'en' || (LQ != 'zh' && FIRST && !(navigator.languages || [navigator.language || 'zh']).some(l => /^zh/i.test(l)));
 const ST = Object.assign({ fs: 19, theme: 'ink', mode: 'zh', ui: 'zh', motion: 'on' }, store.get('prefs', {}));
+if (EN0) { ST.ui = 'en'; if (FIRST || ST.mode == 'zh') ST.mode = 'en'; } else if (LQ == 'zh') { ST.ui = 'zh'; if (ST.mode == 'en') ST.mode = 'zh'; }
+if (EN0 && !store.get('tts')) store.set('tts', { lang: 'en' }); // narration in English too, where the book has it
+if (LQ) try { const u = new URL(location.href); u.searchParams.delete('lang'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
 if (matchMedia('(prefers-reduced-motion: reduce)').matches && !store.get('prefs')) ST.motion = 'off';
 const L = (zh, en) => ST.ui == 'en' ? en : zh;
 function applyPrefs() {
@@ -844,7 +850,7 @@ function trKey(b, ci) { return 'tr.' + b + '.' + ci; }
 function renderText() {
   const b = route.b, ci = route.ci, c = DATA[b][ci], rd = $('#rd'); if (!rd) return; rd.className = 'rd ' + ST.mode; rd.dataset.b = b; const en = c.en || store.get(trKey(b, ci), null), mt = !c.en;
   const zh = c.zh.map((p, i) => `<p class="zhp rv" data-pi="${i}" lang="zh-Hans">${esc(p)}</p>`).join(''), enH = en ? en.map(p => `<p class="enp rv" lang="en">${esc(p)}</p>`).join('') + (mt ? `<p class="note">${L('英文为 Claude 按需生成的机器翻译，未经人工校对；以中文原文为准。', 'English generated on request by Claude; unreviewed machine translation. The Chinese text is authoritative.')} <button class="btn" id="retr">${L('重新翻译', 'Translate again')}</button></p>` : '') : `<div class="trbox" id="trbox"><p>${L('这一篇没有公版英文全译本。可以让 Claude 现在译出这一篇（机器翻译，会保存在这台设备上）。', 'No public-domain English translation exists for this text. Claude can translate this chapter now (machine translation, saved on this device).')}</p><button class="btn pri" id="dotr">${L('译出这一篇', 'Translate this chapter')}</button></div>`;
-  rd.innerHTML = ST.mode == 'zh' ? zh : ST.mode == 'en' ? enH : zh + `<div class="sep" data-l="ENGLISH"></div>` + enH;
+  rd.innerHTML = ST.mode == 'zh' ? zh : ST.mode == 'en' ? (en ? enH : enH + `<div class="sep" data-l="${L('原文', 'ORIGINAL')}"></div>` + zh) : zh + `<div class="sep" data-l="ENGLISH"></div>` + enH;
   $$('.rv', rd).forEach((e, i) => i < 8 ? e.classList.add('on') : revealLater(e));
   const d = $('#dotr') || $('#retr'); if (d) d.addEventListener('click', () => translate(b, ci));
 }
